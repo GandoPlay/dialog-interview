@@ -15,6 +15,8 @@ let workers: WorkerPool | undefined;
 
 const app = buildApp({
   pool,
+  repo,
+  wake: () => workers?.wake(),
   logger: {
     level: config.LOG_LEVEL,
     base: { service: "feedback-api" },
