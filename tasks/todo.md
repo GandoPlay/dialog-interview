@@ -26,7 +26,7 @@ Spec: `~/Downloads/AI-Assisted-Engineering-Challenge.pdf` (3-hour timebox).
 
 - [x] B1. Scaffold: git, pnpm, TypeScript strict, Fastify, docker-compose Postgres 17, zod config, `/healthz`. Check: server starts, `/healthz` returns 200, and 503 with Postgres stopped.
 - [x] B2. Schema and migration (ADR-0002, 0003, 0004, 0006 indexes). Check: migration applies, tests show the CHECK constraints reject illegal rows.
-- [ ] B3. Domain and repository: normalization and hash, transition table, insert-or-get, claim, finish, retry, lease sweep, release. Check: unit tests plus race tests (two claimers, double retry, concurrent duplicate insert).
+- [x] B3. Domain and repository: normalization and hash, transition table, insert-or-get, claim, finish, retry, lease sweep, release. Check: unit tests plus race tests (two claimers, double retry, concurrent duplicate insert).
 - [ ] B4. Analyzer: zod schema, redaction, tag escaping, prompt v1, `ChatOpenRouter` call, failure classification, fake analyzer. Check: guard tests (layer 3a) and one real call with the key.
 - [ ] B5. Worker: loops, wake, deadline, lease sweeper, graceful shutdown. Check: layer 4 scenarios, including two worker pools.
 - [ ] B6. HTTP routes (ADR-0006). Check: API tests, then a curl walkthrough against the running server with the real model.

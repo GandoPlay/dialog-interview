@@ -43,3 +43,8 @@ Tool: Claude Code (Claude Opus 5.5).
 - **Widening the scope.** Prompt: "Let's make it a bit wider. I want to build the playbook and world of evals for these scenarios." The eval plan grew from one quality dataset to five layers plus a playbook.
 - **AI output that needed correcting.** The AI placed adversarial cases in the same layer as analysis quality, as if the prompt's SECURITY section were the defense under test.
 - **How it was corrected.** Prompt: "Adversarial is more for guardrails tests rather than the main prompt." The layer became Guardrails: deterministic guard tests without the model, plus attack evals scored on containment across the whole stack. New rule: a failing attack gets a code guard, not more prompt text. This added personal-data redaction before the LLM call. See ADR-0007.
+
+## Build notes
+
+- **B2, security review.** An automated review flagged Postgres published on every interface with a committed dev password, while the server log showed the machine on a LAN. Postgres and the API now bind to 127.0.0.1 by default.
+- **B3, pagination bug caught before it shipped.** Postgres timestamps have microsecond precision, JavaScript `Date` has millisecond precision, so a cursor built from a `Date` skips rows created within the same millisecond. The first version of the test set all rows to the same millisecond and would have passed with the bug. After spreading rows across microseconds, the test returned 3 of 7 rows on a microsecond column and 7 of 7 after migrating timestamps to millisecond precision.

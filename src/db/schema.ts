@@ -35,9 +35,9 @@ export const feedback = pgTable(
     errorKind: analysisErrorKind("error_kind"),
     errorMessage: text("error_message"),
     attemptCount: integer("attempt_count").notNull().default(0),
-    claimedAt: timestamp("claimed_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true, precision: 3 }),
+    createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("feedback_content_hash_key").on(t.contentHash),
