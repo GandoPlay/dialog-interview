@@ -4,6 +4,8 @@ A backend that accepts free-text product feedback, stores it in Postgres, and an
 
 Stack: TypeScript, Fastify, Postgres 17 with Drizzle, LangChain (`ChatOpenRouter`) as the model client, OpenRouter, zod, Vitest.
 
+[Demo video](docs/demo/Feedback-Insights-VS-Code.mp4) (58 seconds). It starts the API, checks `/healthz`, submits feedback, submits the same text again to show deduplication, and reads the analysis.
+
 ## Setup
 
 Requirements: Node 26 or later, pnpm 10, Docker.
