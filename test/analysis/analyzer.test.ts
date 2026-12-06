@@ -61,6 +61,9 @@ describe("OpenRouter analyzer", () => {
   it("asks for strict JSON from providers that support it, at temperature 0, with personal data redacted", async () => {
     fetchMock.mockResolvedValueOnce(completion(JSON.stringify(VALID)));
     await analyze("Dark mode please. Reply to jane.doe@example.com or +1 415 555 0134.");
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect(new Headers(init?.headers).get("authorization")).toBe("Bearer test-key");
     const body = sentBody();
     expect(body).toMatchObject({
       model: MODEL,
