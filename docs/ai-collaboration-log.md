@@ -1,0 +1,45 @@
+# AI Collaboration Log (working notes)
+
+Raw notes collected section by section. They feed the final log in the README.
+
+Tool: Claude Code (Claude Opus 5.5).
+
+## Section 1: Foundation
+
+- **Prompt.** "Read the challenge PDF. We need a TypeScript backend, LangChain for the agent features, Postgres, OpenRouter as the provider, a dedup guardrail and an eval. Before building, split the work into main points and plan each one with me. Write an ADR for each section we decide."
+- **Steering.** The AI challenged the premise that the system needs an agent. The spec needs one extraction call against a strict schema. We kept LangChain as the model client and structured-output layer only. See ADR-0001.
+- **Process.** Planning happens section by section with an ADR per section, so a new session can resume from `docs/adr/` without the chat history.
+
+## Section 2: Data model and state machine
+
+- **AI output that needed correcting.** The AI proposed a second table, `analysis_attempts`, with one row per LLM call, to keep the raw output of failed attempts across retries.
+- **How it was corrected.** Prompts: "What is the reason you push to add another table?" and then "Should this be stored in a table, or can we log it in OTel and let the data team use it?" The AI agreed the history is analytics rather than application state. The design became one `feedback` table holding the latest attempt, plus one structured log event per attempt.
+- **Verification.** Before accepting, we asked whether the one-table design still made the later sections easier. The AI walked each section and checked the hardest case, a late worker overwriting a newer result. `attempt_count` in the final UPDATE's WHERE clause covers it. See ADR-0002.
+
+## Section 3: Dedup guardrail
+
+- **AI output that needed correcting.** The AI proposed a `submission_count` column and claimed it would tell the product team how many people asked for a feature.
+- **How it was corrected.** Prompt: "If someone says 'add. dark mode' and 'Add dark mode please', will submission_count be 2 or two separate rows?" The answer was two rows, which showed the column only counts exact repeats after normalization. Follow-up: "So the product team will not get the data they actually need." We dropped the column, log duplicates as events instead, and listed real demand counting (grouping feature requests by meaning) as future work. See ADR-0003.
+
+## Section 4: Async processing
+
+- **AI output that needed correcting.** The AI assumed a single process and proposed resetting every `ANALYZING` row at startup.
+- **How it was corrected.** Prompt: "Explain the workers more clearly, and of course no in-memory queue. Two pods of the same backend would break horribly." With two pods, one pod's restart would reset rows the other was still analyzing. The design moved to a lease on `claimed_at`, fenced finishes, and releasing owned rows on SIGTERM. See ADR-0004.
+- **Probing question.** "If workers from two pods access the table, is there a need to lock in a transaction or a mutex?" The AI explained that a mutex is process-local, and walked each race (claim, retry, finish vs lease, duplicate POST) to show that row locks plus conditional UPDATEs cover them without explicit transactions. The race table went into ADR-0004.
+- **Clarification.** "Why are you talking about LangChain? Didn't we say not to use it?" The AI pointed out that only the agent was dropped, laid out LangChain against the plain OpenAI SDK, and recommended the SDK. The user chose to keep LangChain.
+
+## Section 5: LLM analysis
+
+- **Verification before design.** The AI read the installed source of `@langchain/core` 1.5.2 and `@langchain/openrouter` 0.4.27 instead of relying on memory. It found that `withStructuredOutput` with `includeRaw` sets `parsed: null` and discards the parse error. That would have made `invalid_json` and `schema_violation` indistinguishable, so the design sends the JSON schema through LangChain and parses and validates in our code.
+- **Probing question.** "In terms of scaling, should an LLM fill the JSON, or a classifier such as Jev fill columns like sentiment?" The AI read the Jev docs the user linked. Jev returns typed decisions with probabilities but cannot write the insight or the feature list, so the LLM call stays and Jev became a "with more time" cross-check.
+- **Human-written prompt.** The user supplied prompt v1. The AI kept the content and flagged three mechanical issues: literal JSON braces break LangChain's f-string templates, the `</feedback>` tag needs escaping so user text cannot close it, and instructions belong in the system message. See ADR-0005.
+
+## Section 6: HTTP API
+
+- **Probing questions.** "Is `POST /feedback/:id/retry` needed?" and "When does the worker encounter this route?" The AI showed that earlier decisions (no automatic retries, POST never changes an existing item) make the endpoint the only path out of `FAILED`, and that routes and workers only meet through the table: routes write, workers claim. See ADR-0006.
+
+## Section 7: Evals
+
+- **Widening the scope.** Prompt: "Let's make it a bit wider. I want to build the playbook and world of evals for these scenarios." The eval plan grew from one quality dataset to five layers plus a playbook.
+- **AI output that needed correcting.** The AI placed adversarial cases in the same layer as analysis quality, as if the prompt's SECURITY section were the defense under test.
+- **How it was corrected.** Prompt: "Adversarial is more for guardrails tests rather than the main prompt." The layer became Guardrails: deterministic guard tests without the model, plus attack evals scored on containment across the whole stack. New rule: a failing attack gets a code guard, not more prompt text. This added personal-data redaction before the LLM call. See ADR-0007.
