@@ -120,6 +120,8 @@ ADR-0006: HTTP API.
 
 ## Appendix: prompt v1
 
+The prompt in production is v2, which adds one sentence to STEP 2 about questions. `evals/prompt-log.md` records the change and its eval scores. `src/analysis/prompt.ts` holds the current text.
+
 System message:
 
 ```text

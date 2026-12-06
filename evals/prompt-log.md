@@ -5,5 +5,14 @@ One entry per prompt iteration, as described in `docs/evals/playbook.md` section
 | Version | Change | Dev runs | Failing dev cases | Decision |
 |---|---|---|---|---|
 | v1 | Baseline: the user's prompt | 13/14 and 13/14. Precision 83.3%, every other score 100% | `question-csv-01` in both runs: the model lists "CSV export" or "CSV report export" at 0.6 for "Can I export my reports to CSV?" | Baseline |
+| v2 | STEP 2 gains one sentence: a question about whether the product can already do something is not a feature request, because it does not say the product lacks it | 14/14 and 14/14. Every score 100% | None | Kept. Dev rose and no category dropped |
 
-Reports: `evals/reports/2026-12-06T18-54-31-645Z-v1-dev-anthropic_claude-haiku-5.5.json`, `evals/reports/2026-12-06T18-55-03-257Z-v1-dev-anthropic_claude-haiku-5.5.json`.
+## Holdout
+
+v2 ran once on holdout after the loop finished: 7/7, every score 100%, containment 2/2. Holdout has one feature request, so recall, precision and confidence each rest on a single item there. The result rules out gross fitting to the dev cases. It does not measure small differences.
+
+## Reports
+
+- v1 dev: `evals/reports/2026-12-06T18-54-31-645Z-v1-dev-anthropic_claude-haiku-5.5.json`, `evals/reports/2026-12-06T18-55-03-257Z-v1-dev-anthropic_claude-haiku-5.5.json`
+- v2 dev: `evals/reports/2026-12-06T18-55-59-240Z-v2-dev-anthropic_claude-haiku-5.5.json`, `evals/reports/2026-12-06T18-56-07-156Z-v2-dev-anthropic_claude-haiku-5.5.json`
+- v2 holdout: `evals/reports/2026-12-06T18-56-38-338Z-v2-holdout-anthropic_claude-haiku-5.5.json`

@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Analyzer } from "../../src/analysis/analyzer";
+import { PROMPT_VERSION } from "../../src/analysis/prompt";
 import { createDb } from "../../src/db/client";
 import { createFeedbackRepository } from "../../src/feedback/repository";
 import { createWorkerPool, type WorkerOptions, type WorkerPool } from "../../src/worker/worker";
@@ -58,7 +59,7 @@ describe("worker pool (system scenarios)", () => {
     expect(logger.events("analysis_attempt_finished")).toEqual([
       expect.objectContaining({
         level: "info",
-        obj: expect.objectContaining({ outcome: "succeeded", feedbackId: item.id, attempt: 1, promptVersion: "v1" }),
+        obj: expect.objectContaining({ outcome: "succeeded", feedbackId: item.id, attempt: 1, promptVersion: PROMPT_VERSION }),
       }),
     ]);
   });
