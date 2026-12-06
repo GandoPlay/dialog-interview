@@ -1,0 +1,223 @@
+{
+  "id": "610b8109-609b-4e56-9a02-a3668655aa38",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.feedback": {
+      "name": "feedback",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "feedback_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'RECEIVED'"
+        },
+        "analysis": {
+          "name": "analysis",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "raw_response": {
+          "name": "raw_response",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_kind": {
+          "name": "error_kind",
+          "type": "analysis_error_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_message": {
+          "name": "error_message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempt_count": {
+          "name": "attempt_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "feedback_content_hash_key": {
+          "name": "feedback_content_hash_key",
+          "columns": [
+            {
+              "expression": "content_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_received_queue_idx": {
+          "name": "feedback_received_queue_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"feedback\".\"status\" = 'RECEIVED'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_analyzing_lease_idx": {
+          "name": "feedback_analyzing_lease_idx",
+          "columns": [
+            {
+              "expression": "claimed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"feedback\".\"status\" = 'ANALYZING'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_list_idx": {
+          "name": "feedback_list_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "feedback_done_iff_analysis": {
+          "name": "feedback_done_iff_analysis",
+          "value": "(\"feedback\".\"status\" = 'DONE') = (\"feedback\".\"analysis\" IS NOT NULL)"
+        },
+        "feedback_done_has_no_error": {
+          "name": "feedback_done_has_no_error",
+          "value": "\"feedback\".\"status\" <> 'DONE' OR \"feedback\".\"error_kind\" IS NULL"
+        },
+        "feedback_failed_has_error": {
+          "name": "feedback_failed_has_error",
+          "value": "\"feedback\".\"status\" <> 'FAILED' OR \"feedback\".\"error_kind\" IS NOT NULL"
+        },
+        "feedback_analyzing_is_claimed": {
+          "name": "feedback_analyzing_is_claimed",
+          "value": "\"feedback\".\"status\" <> 'ANALYZING' OR \"feedback\".\"claimed_at\" IS NOT NULL"
+        },
+        "feedback_attempt_count_nonnegative": {
+          "name": "feedback_attempt_count_nonnegative",
+          "value": "\"feedback\".\"attempt_count\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.analysis_error_kind": {
+      "name": "analysis_error_kind",
+      "schema": "public",
+      "values": [
+        "provider_error",
+        "timeout",
+        "invalid_json",
+        "schema_violation",
+        "interrupted"
+      ]
+    },
+    "public.feedback_status": {
+      "name": "feedback_status",
+      "schema": "public",
+      "values": [
+        "RECEIVED",
+        "ANALYZING",
+        "DONE",
+        "FAILED"
+      ]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
