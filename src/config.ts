@@ -6,7 +6,7 @@ const EnvSchema = z
   .object({
     DATABASE_URL: z.url(),
     PORT: z.coerce.number().int().positive().default(3000),
-    HOST: z.string().min(1).default("0.0.0.0"),
+    HOST: z.string().min(1).default("127.0.0.1"),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
     OPENROUTER_API_KEY: z.string().min(1).optional(),
     OPENROUTER_MODEL: z.string().min(1).default("anthropic/claude-haiku-5.5"),
