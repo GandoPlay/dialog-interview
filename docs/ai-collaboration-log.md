@@ -4,6 +4,8 @@ The README has the required summary. This file is the full record, kept section 
 
 Tools: Claude Code (Claude Opus 5.5) for planning, ADRs, code, tests and evals. Codex for second-opinion review and research.
 
+The complete chat with Claude Code is in [`claude-chat-log.md`](claude-chat-log.md).
+
 ## Section 1: Foundation
 
 - **Prompt.** "Read the challenge PDF. We need a TypeScript backend, LangChain for the agent features, Postgres, OpenRouter as the provider, a dedup guardrail and an eval. Before building, split the work into main points and plan each one with me. Write an ADR for each section we decide."

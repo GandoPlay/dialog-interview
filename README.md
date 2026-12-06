@@ -89,7 +89,7 @@ Direction is checked by a second model (`openai/gpt-6-luna`). It answers whether
 
 ## AI Collaboration Log
 
-The full session record, section by section, is in [`docs/ai-collaboration-log.md`](docs/ai-collaboration-log.md).
+The full session record, section by section, is in [`docs/ai-collaboration-log.md`](docs/ai-collaboration-log.md). The complete chat with Claude Code, exported from the session transcript, is in [`docs/claude-chat-log.md`](docs/claude-chat-log.md).
 
 ### Tools
 
