@@ -39,7 +39,7 @@ Spec: `~/Downloads/AI-Assisted-Engineering-Challenge.pdf` (3-hour timebox).
   - [x] Tests with scripted judges, including a rubber-stamp judge that the calibration gate must reject.
   - [x] Amend ADR-0007, the playbook and the collaboration log.
   - [x] Rerun dev and holdout with the real judge.
-- [ ] Zip the project with git history and without `.env`, and push to the public repo `GandoPlay/dialog-interview`.
+- [x] Zip the project with git history and without `.env`, and push to the public repo `GandoPlay/dialog-interview`.
 - [x] B9. README and AI Collaboration Log. Check: a fresh clone runs by following the README alone.
 
 B1 to B6 cover the spec. B7 and B8 are the eval work. If time runs short, cut B8 first.
