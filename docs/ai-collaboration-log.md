@@ -1,8 +1,8 @@
-# AI Collaboration Log (working notes)
+# AI Collaboration Log: full session notes
 
-Raw notes collected section by section. They feed the final log in the README.
+The README has the required summary. This file is the full record, kept section by section during planning and build notes during implementation.
 
-Tool: Claude Code (Claude Opus 5.5).
+Tools: Claude Code (Claude Opus 5.5) for planning, ADRs, code, tests and evals. Codex for second-opinion review and research.
 
 ## Section 1: Foundation
 

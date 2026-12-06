@@ -8,7 +8,8 @@ const EnvSchema = z
     PORT: z.coerce.number().int().positive().default(3000),
     HOST: z.string().min(1).default("127.0.0.1"),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
-    OPENROUTER_API_KEY: z.string().min(1).optional(),
+    // .env.example ships "OPENROUTER_API_KEY=", which must read as "no key", not as an invalid key.
+    OPENROUTER_API_KEY: z.preprocess((value) => (value === "" ? undefined : value), z.string().min(1).optional()),
     OPENROUTER_MODEL: z.string().min(1).default("anthropic/claude-haiku-5.5"),
     WORKER_ENABLED: booleanFlag.default(true),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(3),
