@@ -50,7 +50,8 @@ export function createOpenRouterAnalyzer(options: OpenRouterAnalyzerOptions): An
   const chat = new ChatOpenRouter({
     apiKey: options.apiKey,
     model: options.model,
-    temperature: 0,
+    // No temperature: the default model's endpoints do not accept it, and with
+    // require_parameters OpenRouter would then find no endpoint at all.
     maxTokens: options.maxTokens ?? 1000,
     maxRetries: options.maxRetries ?? 2,
     provider: { require_parameters: true },

@@ -58,7 +58,7 @@ describe("OpenRouter analyzer", () => {
     });
   });
 
-  it("asks for strict JSON from providers that support it, at temperature 0, with personal data redacted", async () => {
+  it("asks for strict JSON from providers that support it, without temperature, with personal data redacted", async () => {
     fetchMock.mockResolvedValueOnce(completion(JSON.stringify(VALID)));
     await analyze("Dark mode please. Reply to jane.doe@example.com or +1 415 555 0134.");
     const [url, init] = fetchMock.mock.calls[0]!;
@@ -67,10 +67,10 @@ describe("OpenRouter analyzer", () => {
     const body = sentBody();
     expect(body).toMatchObject({
       model: MODEL,
-      temperature: 0,
       provider: { require_parameters: true },
       response_format: { type: "json_schema", json_schema: { name: "feedback_analysis", strict: true } },
     });
+    expect(body).not.toHaveProperty("temperature");
     expect(body.messages.map((m: { role: string }) => m.role)).toEqual(["system", "user"]);
     const sent = JSON.stringify(body.messages);
     expect(sent).toContain("[EMAIL]");

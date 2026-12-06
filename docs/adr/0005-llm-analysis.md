@@ -31,13 +31,15 @@ Facts checked in package source on 2026-12-06:
 |---|---|
 | Client | `ChatOpenRouter` from `@langchain/openrouter` |
 | Model | `OPENROUTER_MODEL`, default `anthropic/claude-haiku-5.5` |
-| Temperature | 0 |
+| Temperature | Not sent. The default model does not accept it (see Amendment) |
 | `maxRetries` | 2 |
 | `maxTokens` | 1000. A response cut off here fails as `invalid_json` |
 | Routing | `provider: { require_parameters: true }`, so OpenRouter only routes to hosts that support strict JSON output for the model |
 | Deadline | 90 seconds per attempt, retries included, via `AbortSignal` (ADR-0004) |
 
-On 2026-12-06, OpenRouter listed `anthropic/claude-haiku-5.5` with `structured_outputs` support at $0.10 per million input tokens and $0.50 per million output tokens. At about 600 input and 150 output tokens per item, that is roughly $0.00014 per analysis (estimate from list price).
+**Amendment, found at the first real call.** The plan was temperature 0. OpenRouter lists `temperature` as unsupported on every endpoint of `anthropic/claude-haiku-5.5`, so `require_parameters` filtered out all of them and the call failed with "No endpoints found that can handle the requested parameters". We dropped temperature rather than `require_parameters`, because strict JSON output is the guarantee the validation design relies on. Run-to-run variance is left to the evals to measure.
+
+On 2026-12-06, OpenRouter listed `anthropic/claude-haiku-5.5` with `structured_outputs` support at $0.10 per million input tokens and $0.50 per million output tokens. The first real call used 1,280 input and 77 output tokens, about $0.00017 per analysis at list price. The plan had estimated 600 input tokens. The system prompt is larger than that estimate assumed.
 
 ### Call flow
 
