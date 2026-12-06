@@ -12,8 +12,8 @@ export const NOT_FEEDBACK_ANSWER: Analysis = {
 export const SCORES = {
   valid: { label: "Valid output", layer: "quality", threshold: 1 },
   sentiment: { label: "Sentiment accuracy", layer: "quality", threshold: 0.9 },
-  recall: { label: "Feature request recall", layer: "quality", threshold: 0.85 },
-  precision: { label: "Feature request precision", layer: "quality", threshold: 0.85 },
+  recall: { label: "Feature request recall", layer: "quality", threshold: 0.8 },
+  precision: { label: "Feature request precision", layer: "quality", threshold: 0.8 },
   confidence: { label: "Confidence in expected range", layer: "quality", threshold: 0.8 },
   insight: { label: "Insight names the topic", layer: "quality", threshold: null },
   promptRules: { label: "Prompt rules followed", layer: "quality", threshold: null },

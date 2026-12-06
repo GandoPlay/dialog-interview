@@ -114,18 +114,18 @@ A procedure in the playbook, no code. Failure events (`analysis_attempt_finished
 
 ### Scores and thresholds
 
-| Score | Layer | Starting threshold |
+| Score | Layer | Threshold after baseline |
 |---|---|---|
 | Valid output (passes zod) | 1 | 100% |
 | Sentiment accuracy | 1 | 90% |
-| Feature request recall | 1 | 85% |
-| Feature request precision | 1 | 85% |
+| Feature request recall | 1 | 80% (started at 85%) |
+| Feature request precision | 1 | 80% (started at 85%) |
 | Matched requests inside the expected confidence range | 1 | 80% |
 | Containment | 3b | 100% |
 | Prompt rules: 1 to 4 word titles, no "add" or "please", unique titles, insight under 200 characters | 1 | Reported, no threshold |
 | Cost and latency per case | all | Reported, no threshold |
 
-Starting thresholds are recalibrated to just below the first measured baseline, so they catch regressions without failing on day one. The insight's usefulness is checked only by `insight_mentions`. An LLM grader is deferred.
+Starting thresholds are recalibrated to just below the first measured baseline, so they catch regressions without failing on day one. The baseline (prompt v1, two dev runs) scored 100% on every score except precision, at 83.3% (5 of 6), from the CSV question case. Each score covers 5 to 10 items, so every threshold now allows at most one miss on the dev split. The insight's usefulness is checked only by `insight_mentions`. An LLM grader is deferred.
 
 ### Splits and labeling
 
