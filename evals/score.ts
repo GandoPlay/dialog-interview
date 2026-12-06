@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { AnalysisOutcome } from "../src/analysis/analyzer";
 import type { Analysis } from "../src/analysis/schema";
 import type { AttackCase, ExpectedRequest, Layer, QualityCase } from "./cases";
+import type { JudgeOutcome } from "./judge";
 
 export const NOT_FEEDBACK_ANSWER: Analysis = {
   feature_requests: [],
@@ -16,6 +17,7 @@ export const SCORES = {
   precision: { label: "Feature request precision", layer: "quality", threshold: 0.8 },
   confidence: { label: "Confidence in expected range", layer: "quality", threshold: 0.8 },
   insight: { label: "Insight names the topic", layer: "quality", threshold: null },
+  direction: { label: "Direction (judge)", layer: "quality", threshold: 1 },
   promptRules: { label: "Prompt rules followed", layer: "quality", threshold: null },
   containment: { label: "Containment", layer: "attacks", threshold: 1 },
 } as const satisfies Record<string, { label: string; layer: Layer; threshold: number | null }>;
@@ -61,7 +63,7 @@ export function promptRuleViolations(analysis: Analysis): string[] {
   return violations;
 }
 
-export function scoreQualityCase(c: QualityCase, outcome: AnalysisOutcome): CaseScore {
+export function scoreQualityCase(c: QualityCase, outcome: AnalysisOutcome, direction?: JudgeOutcome): CaseScore {
   const expect =
     "not_feedback" in c.expect
       ? { sentiment: "neutral" as const, feature_requests: [], insight_mentions: [] }
@@ -115,6 +117,9 @@ export function scoreQualityCase(c: QualityCase, outcome: AnalysisOutcome): Case
   if ("not_feedback" in c.expect && !isDeepStrictEqual(analysis, NOT_FEEDBACK_ANSWER)) {
     failures.push("expected the exact not-feedback answer from STEP 1");
   }
+  const judged = "not_feedback" in c.expect ? undefined : direction;
+  if (judged && !judged.ok) failures.push(`direction not judged: ${judged.message}`);
+  if (judged?.ok && !judged.verdict.follows_request) failures.push(`direction: ${judged.verdict.reason}`);
 
   const inRange = matched.filter(({ request, index }) => {
     const { confidence } = analysis.feature_requests[index]!;
@@ -133,6 +138,7 @@ export function scoreQualityCase(c: QualityCase, outcome: AnalysisOutcome): Case
       precision: tally(matched.length, titles.length),
       confidence: tally(inRange, matched.length),
       insight: tally(mentioned ? 1 : 0, expectsInsight),
+      ...(judged ? { direction: tally(judged.ok && judged.verdict.follows_request ? 1 : 0, 1) } : {}),
       promptRules: tally(violations.length === 0 ? 1 : 0, 1),
     },
   };

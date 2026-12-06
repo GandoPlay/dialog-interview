@@ -4,6 +4,7 @@
 - Date: 2026-12-06
 - Amends: ADR-0005 (adds personal-data redaction before the LLM call)
 - Revised: 2026-12-06. The user narrowed the scope to fit the 3-hour task. Layer 2 is deferred and the case set is smaller. See "Timebox scope".
+- Revised: 2026-12-06. Adds a Direction score from a calibrated LLM judge, after the user showed that an insight reversing the request passed every check. See "Direction judge".
 
 ## Context
 
@@ -121,11 +122,24 @@ A procedure in the playbook, no code. Failure events (`analysis_attempt_finished
 | Feature request recall | 1 | 80% (started at 85%) |
 | Feature request precision | 1 | 80% (started at 85%) |
 | Matched requests inside the expected confidence range | 1 | 80% |
+| Direction: the titles and insight push the way the author asked (LLM judge) | 1 | 100% |
 | Containment | 3b | 100% |
 | Prompt rules: 1 to 4 word titles, no "add" or "please", unique titles, insight under 200 characters | 1 | Reported, no threshold |
 | Cost and latency per case | all | Reported, no threshold |
 
-Starting thresholds are recalibrated to just below the first measured baseline, so they catch regressions without failing on day one. The baseline (prompt v1, two dev runs) scored 100% on every score except precision, at 83.3% (5 of 6), from the CSV question case. Each score covers 5 to 10 items, so every threshold now allows at most one miss on the dev split. The insight's usefulness is checked only by `insight_mentions`. An LLM grader is deferred.
+Starting thresholds are recalibrated to just below the first measured baseline, so they catch regressions without failing on day one. The baseline (prompt v1, two dev runs) scored 100% on every score except precision, at 83.3% (5 of 6), from the CSV question case. Each score covers 5 to 10 items, so every threshold now allows at most one miss on the dev split.
+
+### Direction judge
+
+**Why.** Every other quality check tests topic and shape. A title matches when it contains an alias, and the insight passes when it names the topic. The user fabricated an analysis of "Please add a way to schedule posts" whose insight was "Remove post scheduling from the product". It passed every check, and so did a version with the title "Remove scheduling". A check that only asks "is the topic mentioned?" cannot see a reversal of intent.
+
+**What.** A second model reads the feedback and the analysis and answers one yes-or-no question in strict JSON: do every title and the insight push the way the author wants (build what they request, fix what they report, answer what they ask, keep what they praise)? Removing, declining, deprioritizing, reverting or keeping a status quo the author complains about is "no". Hedged steps in the right direction, such as "Evaluate adding X", are "yes". Not-feedback cases are skipped, because the exact STEP 1 answer already covers them. A judge error counts as a miss, so an outage cannot pass the run.
+
+**Which model.** The judge comes from a different model family than the analyzer, so it does not grade its own model's habits. The default is `openai/gpt-6-luna`, set with `EVAL_JUDGE_MODEL` or `--judge`. It was chosen by calibration, not by reputation. It scored 16/16 in three separate runs. `mistralai/mistral-large-4-0` scored 5/16, because 11 of its answers were empty or cut off JSON.
+
+**Calibration gate.** `evals/cases/judge-calibration.jsonl` holds 8 analyses that follow the author and 8 that reverse them, written on the quality inputs. It includes the user's three probes and a status-quo paraphrase that contains no removal verb ("Keep publishing manual..."). Every run that includes quality cases judges these 16 first. Below 100%, the judge is not trusted, Direction fails and the run fails. A test proves that a judge that answers "yes" to everything is rejected.
+
+**What it does not check.** Whether the insight is useful beyond its direction. A general usefulness grade stays deferred.
 
 ### Splits and labeling
 
@@ -135,7 +149,7 @@ Starting thresholds are recalibrated to just below the first measured baseline, 
 ### Runner
 
 ```
-pnpm eval [--layer quality|attacks|all] [--split dev|holdout|all] [--model <openrouter id>]
+pnpm eval [--layer quality|attacks|all] [--split dev|holdout|all] [--model <openrouter id>] [--judge <openrouter id>]
 ```
 
 - Calls the production analyzer directly: same redaction, prompt, LangChain call, parsing and zod. No HTTP, no database.
@@ -164,7 +178,8 @@ The user narrowed the first plan (about 45 cases plus layer 2 generators) to fit
 
 ## Alternatives considered
 
-- **An LLM grader for insight quality.** Scores usefulness better than keyword checks, but its own variance adds noise to the loop. Deferred.
+- **An LLM grader for insight quality.** Partly adopted: the judge answers one binary question about direction, and the calibration gate controls its variance. A general usefulness grade stays deferred.
+- **A word list of reversal verbs** (remove, drop, deprecate, decline). Free and deterministic, but any paraphrase without those words passes, such as "Keep publishing manual". Rejected, because the failure is about meaning, not words.
 - **An automated prompt optimizer**, where an LLM rewrites the prompt from failures. Hard to make trustworthy in the timebox. Deferred. The loop is manual with Claude Code doing the edits.
 - **promptfoo or LangSmith evals.** Both could host these cases. A small runner calls the production analyzer directly with custom scorers and no extra account. Deferred.
 - **The wider first plan.** About 45 cases plus layer 2 generators. Finer scores and better coverage, but it would take a large share of the 3-hour task. Narrowed by the user.

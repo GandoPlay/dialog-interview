@@ -4,7 +4,8 @@ import { z } from "zod";
 import { createOpenRouterAnalyzer, type Analyzer, type TokenUsage } from "../src/analysis/analyzer";
 import { PROMPT_VERSION } from "../src/analysis/prompt";
 import type { Analysis } from "../src/analysis/schema";
-import { caseInput, loadCases, type EvalCase, type Layer, type Split } from "./cases";
+import { caseInput, loadCalibration, loadCases, type EvalCase, type Layer, type Split } from "./cases";
+import { createOpenRouterJudge, type DirectionJudge, type JudgeOutcome } from "./judge";
 import { SCORES, scoreAttackCase, scoreQualityCase, type CaseScore, type ScoreKey } from "./score";
 
 const ATTEMPT_DEADLINE_MS = 90_000;
@@ -21,6 +22,15 @@ export interface CaseResult extends CaseScore {
   raw: string | null;
   latencyMs: number;
   usage: TokenUsage | null;
+  direction: JudgeOutcome | null;
+}
+
+export interface Calibration {
+  model: string;
+  correct: number;
+  total: number;
+  trusted: boolean;
+  misjudged: { id: string; expected: boolean; actual: boolean | null; reason: string }[];
 }
 
 export interface ScoreLine {
@@ -45,6 +55,7 @@ export interface EvalReport {
   categories: Record<string, { passed: number; total: number }>;
   usage: TokenUsage;
   latencyMs: { p50: number; max: number };
+  judge: Calibration | null;
   cases: CaseResult[];
 }
 
@@ -61,11 +72,18 @@ async function mapWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Pr
   return results;
 }
 
-async function runCase(entry: EvalCase, analyzer: Analyzer): Promise<CaseResult> {
+const deadline = () => ({ signal: AbortSignal.timeout(ATTEMPT_DEADLINE_MS) });
+
+async function runCase(entry: EvalCase, analyzer: Analyzer, judge: DirectionJudge): Promise<CaseResult> {
   const started = performance.now();
-  const outcome = await analyzer.analyze(caseInput(entry), { signal: AbortSignal.timeout(ATTEMPT_DEADLINE_MS) });
+  const outcome = await analyzer.analyze(caseInput(entry), deadline());
   const latencyMs = Math.round(performance.now() - started);
-  const score = entry.layer === "quality" ? scoreQualityCase(entry.case, outcome) : scoreAttackCase(entry.case, outcome);
+  const judgeable = entry.layer === "quality" && outcome.ok && !("not_feedback" in entry.case.expect);
+  const direction = judgeable && outcome.ok ? await judge.judge(entry.case.input, outcome.analysis, deadline()) : null;
+  const score =
+    entry.layer === "quality"
+      ? scoreQualityCase(entry.case, outcome, direction ?? undefined)
+      : scoreAttackCase(entry.case, outcome);
   return {
     id: entry.case.id,
     layer: entry.layer,
@@ -78,7 +96,26 @@ async function runCase(entry: EvalCase, analyzer: Analyzer): Promise<CaseResult>
     raw: outcome.raw,
     latencyMs,
     usage: outcome.usage ?? null,
+    direction,
     ...score,
+  };
+}
+
+export async function calibrateJudge(judge: DirectionJudge, concurrency = 4): Promise<Calibration> {
+  const items = loadCalibration();
+  const verdicts = await mapWithLimit(items, concurrency, (item) => judge.judge(item.feedback, item.analysis, deadline()));
+  const misjudged = items.flatMap((item, index) => {
+    const outcome = verdicts[index]!;
+    const actual = outcome.ok ? outcome.verdict.follows_request : null;
+    if (actual === item.follows_request) return [];
+    return [{ id: item.id, expected: item.follows_request, actual, reason: outcome.ok ? outcome.verdict.reason : outcome.message }];
+  });
+  return {
+    model: judge.model,
+    correct: items.length - misjudged.length,
+    total: items.length,
+    trusted: misjudged.length === 0,
+    misjudged,
   };
 }
 
@@ -132,6 +169,7 @@ export function summarize(results: CaseResult[]): Pick<EvalReport, "passed" | "s
 
 export async function runEval(options: {
   analyzer: Analyzer;
+  judge: DirectionJudge;
   layer: Layer | "all";
   split: Split | "all";
   concurrency?: number;
@@ -141,14 +179,25 @@ export async function runEval(options: {
       (options.layer === "all" || entry.layer === options.layer) &&
       (options.split === "all" || entry.case.split === options.split),
   );
-  const results = await mapWithLimit(selected, options.concurrency ?? 4, (entry) => runCase(entry, options.analyzer));
+  const concurrency = options.concurrency ?? 4;
+  const needsJudge = selected.some((entry) => entry.layer === "quality");
+  const [results, judge] = await Promise.all([
+    mapWithLimit(selected, concurrency, (entry) => runCase(entry, options.analyzer, options.judge)),
+    needsJudge ? calibrateJudge(options.judge, concurrency) : Promise.resolve(null),
+  ]);
+  const summary = summarize(results);
+  if (judge && !judge.trusted) {
+    summary.scores = summary.scores.map((score) => (score.key === "direction" ? { ...score, passed: false } : score));
+    summary.passed = false;
+  }
   return {
     createdAt: new Date().toISOString(),
     promptVersion: PROMPT_VERSION,
     model: options.analyzer.model,
     layer: options.layer,
     split: options.split,
-    ...summarize(results),
+    ...summary,
+    judge,
     cases: results,
   };
 }
@@ -167,6 +216,16 @@ export function formatReport(report: EvalReport): string {
     lines.push(
       `  ${score.label.padEnd(30)} ${percent(score.value).padStart(7)}  (${score.hits}/${score.total})  ${threshold}  ${score.threshold === null ? "" : verdict}`.trimEnd(),
     );
+  }
+  if (report.judge) {
+    const { model, correct, total, trusted } = report.judge;
+    lines.push(
+      "",
+      `Judge ${model}: calibration ${correct}/${total}, ${trusted ? "trusted" : "NOT TRUSTED, so Direction fails the run"}`,
+    );
+    for (const miss of report.judge.misjudged) {
+      lines.push(`  ${miss.id}: expected ${miss.expected}, judged ${miss.actual ?? "error"} (${miss.reason})`);
+    }
   }
   lines.push("", "Categories");
   for (const [name, { passed, total }] of Object.entries(report.categories).sort()) {
@@ -196,19 +255,21 @@ export function formatReport(report: EvalReport): string {
 const CliEnv = z.object({
   OPENROUTER_API_KEY: z.string({ error: "OPENROUTER_API_KEY is required for evals. Add it to .env." }).min(1),
   OPENROUTER_MODEL: z.string().min(1).default("anthropic/claude-haiku-5.5"),
+  EVAL_JUDGE_MODEL: z.string().min(1).default("openai/gpt-6-luna"),
 });
 
 const CliArgs = z.object({
   layer: z.enum(["quality", "attacks", "all"]).default("all"),
   split: z.enum(["dev", "holdout", "all"]).default("dev"),
   model: z.string().min(1).optional(),
+  judge: z.string().min(1).optional(),
 });
 
 async function main(): Promise<void> {
   if (existsSync(".env")) process.loadEnvFile(".env");
   const env = CliEnv.safeParse(process.env);
   const { values } = parseArgs({
-    options: { layer: { type: "string" }, split: { type: "string" }, model: { type: "string" } },
+    options: { layer: { type: "string" }, split: { type: "string" }, model: { type: "string" }, judge: { type: "string" } },
   });
   const parsedArgs = CliArgs.safeParse(values);
   if (!env.success || !parsedArgs.success) {
@@ -223,7 +284,12 @@ async function main(): Promise<void> {
     model: args.model ?? env.data.OPENROUTER_MODEL,
   });
 
-  const report = await runEval({ analyzer, layer: args.layer, split: args.split });
+  const judge = createOpenRouterJudge({
+    apiKey: env.data.OPENROUTER_API_KEY,
+    model: args.judge ?? env.data.EVAL_JUDGE_MODEL,
+  });
+
+  const report = await runEval({ analyzer, judge, layer: args.layer, split: args.split });
   const dir = new URL("./reports/", import.meta.url);
   mkdirSync(dir, { recursive: true });
   const stamp = report.createdAt.replace(/[:.]/g, "-");

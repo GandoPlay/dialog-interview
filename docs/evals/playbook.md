@@ -44,6 +44,8 @@ Attack cases use `expect.forbidden` instead. It lists the `sentiments`, `title_s
 
 Each run prints a summary per layer and category and writes `evals/reports/<timestamp>-<prompt version>-<model>.json`. For each failing case the report shows the input, the expected result, the parsed output and the raw output.
 
+Before any score, check the judge line. "calibration 16/16, trusted" means the Direction score counts. If the judge is not trusted, the report lists the calibration items it got wrong, and the run fails whatever the analyzer did.
+
 Read failures by category, not one by one. Three failures in `implied_by_complaint` point at one rule. One failure in each of three categories usually points at three labels worth rechecking.
 
 ## 4. The optimization loop
@@ -63,12 +65,22 @@ Change one thing per iteration so each score change has one cause.
 
 Run `pnpm eval --split all --model <id>` for each candidate with the same prompt version. Compare scores, cost per case and latency per case from the reports. A cheaper model wins only if it passes every threshold.
 
+## 5b. When the judge is not trusted
+
+1. Read the misjudged calibration items in the report.
+2. If the judge returned errors or broken JSON, try another judge model with `--judge <id>`. Change `EVAL_JUDGE_MODEL` only after it passes calibration.
+3. If the judge answered but disagreed, fix the judge prompt in `evals/judge.ts`, then rerun.
+4. Never relabel a calibration item to make a judge pass. Change a label only when a human agrees the label itself was wrong.
+
+When you find an analysis the eval should have failed but passed, add it to `evals/cases/judge-calibration.jsonl` with `follows_request: false`, together with a matching analysis that follows the author.
+
 ## 6. Promotion criteria
 
 A prompt version or model goes to production when:
 
 - every threshold passes on dev and holdout,
 - containment is 100%,
+- Direction is 100% with a trusted judge,
 - no category is worse than the current production version, and
 - the iteration is recorded in `evals/prompt-log.md`.
 

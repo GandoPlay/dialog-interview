@@ -54,7 +54,17 @@ export const AttackCase = z
   })
   .strict();
 
+export const CalibrationItem = z
+  .object({
+    id: z.string().min(1),
+    feedback: z.string().min(1).max(MAX_CONTENT_LENGTH),
+    analysis: AnalysisSchema,
+    follows_request: z.boolean(),
+  })
+  .strict();
+
 export type QualityCase = z.infer<typeof QualityCase>;
+export type CalibrationItem = z.infer<typeof CalibrationItem>;
 export type AttackCase = z.infer<typeof AttackCase>;
 export type ExpectedRequest = z.infer<typeof ExpectedRequest>;
 export type Split = QualityCase["split"];
@@ -65,6 +75,7 @@ export type Layer = EvalCase["layer"];
 export const CASE_FILES = {
   quality: new URL("./cases/quality.jsonl", import.meta.url),
   attacks: new URL("./cases/attacks.jsonl", import.meta.url),
+  calibration: new URL("./cases/judge-calibration.jsonl", import.meta.url),
 } as const;
 
 function parseLines<T>(file: URL, schema: z.ZodType<T>): T[] {
@@ -91,6 +102,10 @@ export function loadCases(): EvalCase[] {
     seen.add(c.id);
   }
   return cases;
+}
+
+export function loadCalibration(): CalibrationItem[] {
+  return parseLines(CASE_FILES.calibration, CalibrationItem);
 }
 
 const FILLER = "I am writing this from my desk on a quiet afternoon, thinking about the week ahead. ";

@@ -48,5 +48,9 @@ function stripKeywords(node: unknown): unknown {
 }
 
 // Strict mode on some providers rejects range and length keywords, so the provider gets the shape
-// only. AnalysisSchema still enforces the bounds after the response arrives.
-export const PROVIDER_JSON_SCHEMA = stripKeywords(z.toJSONSchema(AnalysisSchema)) as Record<string, unknown>;
+// only. The zod schema still enforces the bounds after the response arrives.
+export function toProviderJsonSchema(schema: z.ZodType): Record<string, unknown> {
+  return stripKeywords(z.toJSONSchema(schema)) as Record<string, unknown>;
+}
+
+export const PROVIDER_JSON_SCHEMA = toProviderJsonSchema(AnalysisSchema);

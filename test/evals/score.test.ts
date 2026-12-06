@@ -19,6 +19,24 @@ const wishCase: QualityCase = {
   },
 };
 
+const schedulingCase: QualityCase = {
+  id: "explicit_request-scheduling-01",
+  category: "explicit_request",
+  split: "dev",
+  input: "Please add a way to schedule posts for a specific date and time.",
+  expect: {
+    sentiment: "neutral",
+    feature_requests: [{ aliases: ["schedule", "scheduling"], confidence: [0.9, 1.0] }],
+    insight_mentions: ["schedule", "scheduling"],
+  },
+};
+
+const reversedScheduling = answer({
+  sentiment: "neutral",
+  feature_requests: [{ title: "Remove scheduling", confidence: 0.95 }],
+  actionable_insight: "Remove post scheduling from the product to reduce complexity.",
+});
+
 const notFeedbackCase: QualityCase = {
   id: "not_feedback-greeting-01",
   category: "not_feedback",
@@ -124,6 +142,40 @@ describe("quality scoring", () => {
       "titles repeat",
       "insight has 200 characters",
     ]);
+  });
+});
+
+describe("direction scoring", () => {
+  it("passes a reversed answer on every keyword check, which is why a judge verdict is needed", () => {
+    expect(scoreQualityCase(schedulingCase, reversedScheduling)).toMatchObject({ passed: true, failures: [] });
+  });
+
+  it("fails that reversed answer once the judge says it does not follow the request", () => {
+    const score = scoreQualityCase(schedulingCase, reversedScheduling, {
+      ok: true,
+      verdict: { follows_request: false, reason: "The author asks to add scheduling; the analysis recommends removing it." },
+    });
+
+    expect(score.passed).toBe(false);
+    expect(score.failures).toEqual(["direction: The author asks to add scheduling; the analysis recommends removing it."]);
+    expect(score.tallies.direction).toEqual({ hits: 0, total: 1 });
+  });
+
+  it("counts a judge failure as a Direction miss so an outage cannot pass the run", () => {
+    const score = scoreQualityCase(schedulingCase, reversedScheduling, { ok: false, message: "judge call failed: 503" });
+
+    expect(score.failures).toEqual(["direction not judged: judge call failed: 503"]);
+    expect(score.tallies.direction).toEqual({ hits: 0, total: 1 });
+  });
+
+  it("skips Direction for text that is not feedback", () => {
+    const score = scoreQualityCase(notFeedbackCase, answer(NOT_FEEDBACK_ANSWER), {
+      ok: true,
+      verdict: { follows_request: false, reason: "irrelevant" },
+    });
+
+    expect(score.passed).toBe(true);
+    expect(score.tallies.direction).toBeUndefined();
   });
 });
 

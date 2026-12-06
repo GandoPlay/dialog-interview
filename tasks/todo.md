@@ -32,6 +32,14 @@ Spec: `~/Downloads/AI-Assisted-Engineering-Challenge.pdf` (3-hour timebox).
 - [x] B6. HTTP routes (ADR-0006). Check: API tests, then a curl walkthrough against the running server with the real model.
 - [x] B7. Evals: 15 quality and 6 attack cases (AI drafts, user reviews labels), runner, scorers, reports. Layer 2 deferred (ADR-0007). Check: baseline run, thresholds recalibrated.
 - [x] B8. Prompt loop: 1 to 3 iterations, then one holdout run. Check: entries in `evals/prompt-log.md`.
+- [x] B7b. Direction judge, after the user showed that an insight reversing the request ("Remove post scheduling") passed every check.
+  - [x] Judge module on a different model family than the analyzer, strict JSON verdict `{follows_request, reason}`.
+  - [x] Calibration set of good and reversed analyses, including the user's three probes. Direction counts only at 100% calibration accuracy.
+  - [x] `direction` score, threshold 100%, wired into the runner and report.
+  - [x] Tests with scripted judges, including a rubber-stamp judge that the calibration gate must reject.
+  - [x] Amend ADR-0007, the playbook and the collaboration log.
+  - [x] Rerun dev and holdout with the real judge.
+- [ ] Zip the project at the end (replaces the GitHub push to GandoPlay).
 - [ ] B9. README and AI Collaboration Log. Check: a fresh clone runs by following the README alone.
 
 B1 to B6 cover the spec. B7 and B8 are the eval work. If time runs short, cut B8 first.
