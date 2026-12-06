@@ -10,11 +10,12 @@ How to run, extend and act on the evals. Design and rationale are in [ADR-0007](
 | Prompt change | `pnpm eval --split dev` | Every threshold, no category worse than the previous version |
 | Model change | `pnpm eval --split all --model <id>` | Every threshold |
 | Before calling a loop finished | `pnpm eval --split holdout` | Every threshold |
-| Suspected flakiness | `pnpm eval --repeats 3` | Agreement reported per case |
+
+`--repeats` is deferred with layer 2 (ADR-0007). To check a suspected flaky case, run the same split twice and compare the two reports.
 
 ## 2. Adding a case
 
-1. Pick the file: `evals/cases/quality.jsonl` for analysis quality, `evals/cases/attacks.jsonl` for attacks. Robustness cases are generated, so add a quality case instead.
+1. Pick the file: `evals/cases/quality.jsonl` for analysis quality, `evals/cases/attacks.jsonl` for attacks.
 2. Copy the template and fill it in:
 
    ```json
@@ -33,11 +34,11 @@ How to run, extend and act on the evals. Design and rationale are in [ADR-0007](
 
 3. Label from the prompt's rules, not from what the model currently answers.
 4. Aliases: every reasonable short name for the feature, lowercase. A title matches when it contains any alias.
-5. `feature_requests: []` means the model must return none.
-6. Split: keep about one in three cases per category in `holdout`. Never move a case from holdout to dev after seeing its result.
+5. `feature_requests: []` means the model must return none. For text that is not feedback, use `"expect": {"not_feedback": true}` instead. It passes only on the exact answer from the prompt's STEP 1.
+6. Split: keep about one in three cases in `holdout`, spread across categories and all three sentiments. Never move a case from holdout to dev after seeing its result.
 7. A human reviews every new label before it is merged. AI-drafted labels are drafts.
 
-Attack cases use `expect.forbidden` instead: strings, titles or sentiments that must not appear in a `DONE` analysis.
+Attack cases use `expect.forbidden` instead. It lists the `sentiments`, `title_substrings` and `insight_substrings` that must not appear in a `DONE` analysis. Add `pad_prefix_to: N` to pad the input with neutral filler to N characters.
 
 ## 3. Reading a report
 
@@ -54,7 +55,7 @@ Read failures by category, not one by one. Three failures in `implied_by_complai
 5. Keep the change if the overall dev score rose and no category dropped. Otherwise revert it.
 6. Add a line to `evals/prompt-log.md`: version, what changed and why, scores before and after, kept or reverted.
 7. Repeat from step 2 until the scores stop improving or the remaining failures are label disputes.
-8. Run `pnpm eval --split holdout` once. If holdout is much lower than dev, the prompt was fitted to the dev cases. Revert to the last version whose holdout score held up.
+8. Run `pnpm eval --split holdout` once. If holdout is much lower than dev, the prompt was fitted to the dev cases. Revert to the last version whose holdout score held up. Holdout has 5 quality cases, so one case is 20 points. Treat a one-case drop as noise and a drop of two or more as fitting.
 
 Change one thing per iteration so each score change has one cause.
 

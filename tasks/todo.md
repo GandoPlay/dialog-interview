@@ -30,7 +30,7 @@ Spec: `~/Downloads/AI-Assisted-Engineering-Challenge.pdf` (3-hour timebox).
 - [ ] B4. Analyzer: zod schema, redaction, tag escaping, prompt v1, `ChatOpenRouter` call, failure classification, fake analyzer. Check: guard tests (layer 3a) and one real call with the key.
 - [x] B5. Worker: loops, wake, deadline, lease sweeper, graceful shutdown. Check: layer 4 scenarios, including two worker pools.
 - [ ] B6. HTTP routes (ADR-0006). Check: API tests, then a curl walkthrough against the running server with the real model. API tests and a curl walkthrough with the worker off are done. The real-model walkthrough waits for `.env`, together with B4's real call.
-- [ ] B7. Evals: cases (AI drafts, user reviews labels), runner, scorers, layer 2 generators, reports. Check: baseline run, thresholds recalibrated.
+- [ ] B7. Evals: 15 quality and 6 attack cases (AI drafts, user reviews labels), runner, scorers, reports. Layer 2 deferred (ADR-0007). Check: baseline run, thresholds recalibrated.
 - [ ] B8. Prompt loop: 1 to 3 iterations, then one holdout run. Check: entries in `evals/prompt-log.md`.
 - [ ] B9. README and AI Collaboration Log. Check: a fresh clone runs by following the README alone.
 
